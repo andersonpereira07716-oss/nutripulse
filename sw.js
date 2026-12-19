@@ -1,4 +1,4 @@
-const CACHE = 'nutripulse-btns-1797689403';
+const CACHE = 'nutripulse-fixall-1797689918';
 const ASSETS = ['/', '/index.html', '/manifest.json', '/icon.svg'];
 
 self.addEventListener('install', (e) => {
@@ -18,7 +18,7 @@ self.addEventListener('activate', (e) => {
 });
 
 self.addEventListener('fetch', (e) => {
-  if (e.request.method !== 'GET' || e.request.url.includes('supabase.co')) return;
+  if (e.request.method !== 'GET') return;
 
   if (e.request.mode === 'navigate') {
     e.respondWith(
