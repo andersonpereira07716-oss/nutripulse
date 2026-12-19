@@ -1,4 +1,4 @@
-const CACHE = 'nutripulse-esc-1797687870';
+const CACHE = 'nutripulse-xss2-1797688691';
 const ASSETS = ['./', './index.html', './manifest.json', './icon.svg'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));

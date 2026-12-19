@@ -301,7 +301,7 @@ tailwind.config = {
             <div class="w-full h-1.5 bg-gray-800 rounded-full overflow-hidden"><div class="h-full bg-rose-500 rounded-full" style="width:${p.adesao}%"></div></div>
             <div class="flex gap-2">
               <a href="${formatWhatsUrl(p.whats, msg)}" target="_blank" class="flex-1 text-center py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 text-xs font-bold">Chamar no WhatsApp</a>
-              <button onclick="openDetail(${p.id})" class="px-3 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-200 text-xs font-semibold">Check-in</button>
+              <button onclick="openDetail(${Number(p.id) || 0})" class="px-3 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-200 text-xs font-semibold">Check-in</button>
             </div>
           </div>
         `;
@@ -321,7 +321,7 @@ tailwind.config = {
         const barColor = p.adesao >= 75 ? 'bg-emerald-400' : p.adesao >= 55 ? 'bg-amber-400' : 'bg-rose-500';
         const txtColor = p.adesao >= 75 ? 'text-emerald-400' : p.adesao >= 55 ? 'text-amber-400' : 'text-rose-400';
         return `
-          <div onclick="openDetail(${p.id})" class="glass rounded-2xl p-4 space-y-2.5 cursor-pointer hover:border-emerald-500/40 transition">
+          <div onclick="openDetail(${Number(p.id) || 0})" class="glass rounded-2xl p-4 space-y-2.5 cursor-pointer hover:border-emerald-500/40 transition">
             <div class="flex justify-between items-center">
               <div>
                 <h3 class="font-bold text-white text-sm">${escapeHtml(p.nome)}</h3>
@@ -354,7 +354,7 @@ tailwind.config = {
             <h3 class="font-bold text-white text-sm">${escapeHtml(t.titulo)}</h3>
             <span class="text-[10px] px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-400 font-semibold">${t.tag}</span>
           </div>
-          <p class="text-xs text-gray-300 leading-relaxed">${preview}</p>
+          <p class="text-xs text-gray-300 leading-relaxed">${escapeHtml(preview)}</p>
           <div class="grid grid-cols-2 gap-2 pt-1">
             <button onclick="copyTemplate(${i})" class="py-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-200 text-xs font-bold">Copiar</button>
             <button onclick="sendTemplateToSelected(${i})" class="py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-gray-950 text-xs font-bold">Enviar WhatsApp</button>
@@ -430,7 +430,7 @@ tailwind.config = {
           </div>
           <div>
             <label class="text-xs text-gray-400">Anotações</label>
-            <textarea id="d-nota" rows="2" class="w-full mt-1 bg-gray-950 border border-gray-800 rounded-xl px-3 py-2 text-sm text-white">${p.nota || ''}</textarea>
+            <textarea id="d-nota" rows="2" class="w-full mt-1 bg-gray-950 border border-gray-800 rounded-xl px-3 py-2 text-sm text-white">${escapeHtml(p.nota || '')}</textarea>
           </div>
         </div>
         <div class="grid grid-cols-2 gap-2">
@@ -824,7 +824,7 @@ tailwind.config = {
                 <input id="ck-adesao" type="number" min="0" max="100" value="${initAdesao}" class="mt-1 w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-2.5 text-white" />
               </label>
               <label class="block text-gray-300">Água ingerida (litros)
-                <input id="ck-agua" type="text" inputmode="decimal" value="${initAgua}" class="mt-1 w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-2.5 text-white" />
+                <input id="ck-agua" type="text" inputmode="decimal" value="${escapeHtml(initAgua)}" class="mt-1 w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-2.5 text-white" />
               </label>
               <label class="block text-gray-300">Observação / como você está?
                 <textarea id="ck-nota" rows="2" placeholder="Ex: Segui o plano bem hoje!" class="mt-1 w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-2.5 text-white">${escapeHtml(initNota)}</textarea>
