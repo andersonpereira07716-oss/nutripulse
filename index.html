@@ -494,20 +494,35 @@ tailwind.config = {
     }
 
     function importJson(ev) {
-      const file = ev.target.files[0]; if (file && file.size > 2 * 1024 * 1024) { showToast('JSON muito grande (máx. 2 MB).'); ev.target.value = ''; return; }
+      const file = ev && ev.target && ev.target.files && ev.target.files[0];
       if (!file) return;
+      if (file.size > 2 * 1024 * 1024) {
+        showToast('JSON muito grande (máx. 2 MB).');
+        ev.target.value = '';
+        return;
+      }
       const reader = new FileReader();
       reader.onload = () => {
         try {
-          const data = JSON.parse(reader.result);
-          const list = Array.isArray(data) ? data : data.patients;
+          const raw = String(reader.result || '').replace(/^﻿/, '').trim();
+          const data = JSON.parse(raw);
+          const list = Array.isArray(data)
+            ? data
+            : (Array.isArray(data?.patients) ? data.patients : (Array.isArray(data?.data) ? data.data : null));
           if (!Array.isArray(list)) throw new Error('Formato inválido');
           patients = list;
-          save(); renderAll();
+          save();
+          renderAll();
           showToast(`Importados ${list.length} pacientes!`);
-        } catch {
-          showToast('JSON inválido.');
+        } catch (err) {
+          showToast('JSON inválido ou vazio.');
+        } finally {
+          ev.target.value = '';
         }
+      };
+      reader.onerror = () => {
+        showToast('Falha ao ler o arquivo.');
+        ev.target.value = '';
       };
       reader.readAsText(file);
     }
