@@ -32,7 +32,6 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icon.svg" />
-  <script src="./env-config.js"></script>
 </head>
 <body class="min-h-screen pb-28 font-sans antialiased">
 
@@ -798,20 +797,6 @@
       const cidRaw = (params.get('checkin') || '').trim();
       if (!cidRaw) return;
 
-      const cidNum = Number(cidRaw);
-      const isNum = Number.isFinite(cidNum) && String(cidNum) === cidRaw;
-      const filterId = isNum ? cidNum : `"${cidRaw.replace(/"/g, '')}"`;
-
-      let cfg = {};
-      try { cfg = JSON.parse(localStorage.getItem(_cloudKey) || '{}'); } catch {}
-      if (location.hash && location.hash.includes('cfg=')) {
-        try {
-          const rawCfg = location.hash.split('cfg=')[1].split('&')[0];
-          const parsed = JSON.parse(atob(decodeURIComponent(rawCfg)));
-          if (parsed && parsed.url && parsed.key) cfg = parsed;
-        } catch {}
-      }
-
       let pat = null;
       try { pat = getPatientsArr().find(x => String(x.id) === cidRaw) || null; } catch {}
 
@@ -823,7 +808,7 @@
         <div class="min-h-screen bg-gray-950 text-gray-100 flex items-center justify-center p-4">
           <div class="w-full max-w-sm bg-gray-900 border border-gray-800 rounded-2xl p-5 space-y-4">
             <div>
-              <span class="text-[10px] font-bold uppercase tracking-widest text-emerald-400">NutriPulse • Check-in</span>
+              <span class="text-[10px] font-bold uppercase tracking-widest text-emerald-400">NutriPulse • Check-in (Modo Local)</span>
               <h1 class="text-lg font-extrabold text-white mt-0.5">${pat?.nome || 'Paciente #' + cidRaw}</h1>
             </div>
             <div class="space-y-3 text-xs">
@@ -838,103 +823,65 @@
               </label>
             </div>
             <button id="ck-send" type="button" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-gray-950 font-bold text-sm transition">Enviar Check-in</button>
+            <button id="ck-back" type="button" class="w-full py-2.5 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-200 font-semibold text-xs transition">Voltar ao painel</button>
             <p id="ck-status" class="text-center text-xs text-gray-400 min-h-[18px]"></p>
           </div>
         </div>`;
 
       const btn = document.getElementById('ck-send');
+      const back = document.getElementById('ck-back');
       const st = document.getElementById('ck-status');
 
-      const ensureBackBtn = () => {
-        if (!document.getElementById('ck-back')) {
-          const back = document.createElement('button');
-          back.id = 'ck-back';
-          back.type = 'button';
-          back.textContent = 'Voltar ao painel';
-          back.className = 'w-full py-2.5 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-200 font-semibold text-xs transition';
-          back.onclick = () => { location.href = location.origin + location.pathname; };
-          btn.insertAdjacentElement('afterend', back);
-        }
-      };
+      back.onclick = () => { location.href = location.origin + location.pathname; };
 
-      btn.onclick = async () => {
+      btn.onclick = () => {
         btn.disabled = true;
-        btn.textContent = 'Enviando...';
-        st.className = 'text-center text-xs text-gray-400 min-h-[18px]';
-        st.textContent = 'A guardar check-in...';
-
-        let cloudOk = false;
+        btn.textContent = 'Salvando...';
         try {
           const adesao = Math.max(0, Math.min(100, Number(String(document.getElementById('ck-adesao').value).replace(',', '.')) || 0));
           const agua = Math.max(0, Number(String(document.getElementById('ck-agua').value).replace(',', '.')) || 0);
           const nota = document.getElementById('ck-nota').value.trim();
 
-          try {
-            const arr = getPatientsArr();
-            const loc = arr.find(x => String(x.id) === cidRaw);
-            if (loc) {
-              loc.adesao = adesao;
-              loc.aguaLitros = agua;
-              loc.diasSemCheckin = 0;
-              if (nota) loc.nota = nota;
-              localStorage.setItem(_key, JSON.stringify(arr));
-            }
-          } catch {}
-
-          if (cfg && cfg.url && cfg.key) {
-            const cleanUrl = String(cfg.url).replace(/\/+$/, '');
-            const payload = { adesao, agua_litros: agua, dias_sem_checkin: 0, updated_at: new Date().toISOString() };
-            if (nota) payload.nota = nota;
-
-            const ctrl = new AbortController();
-            const t = setTimeout(() => ctrl.abort(), 5000);
-            try {
-              const res = await fetch(`${cleanUrl}/rest/v1/patients?id=eq.${encodeURIComponent(filterId)}`, {
-                method: 'PATCH',
-                signal: ctrl.signal,
-                headers: {
-                  apikey: cfg.key,
-                  Authorization: `Bearer ${cfg.key}`,
-                  'Content-Type': 'application/json',
-                  Prefer: 'return=representation'
-                },
-                body: JSON.stringify(payload)
-              });
-              if (res.ok) {
-                const rows = await res.json().catch(() => []);
-                if (Array.isArray(rows) && rows.length > 0) {
-                  cloudOk = true;
-                  st.className = 'text-center text-xs text-emerald-400 font-semibold';
-                  st.textContent = 'Check-in enviado ao nutricionista!';
-                } else {
-                  st.className = 'text-center text-xs text-amber-400';
-                  st.textContent = 'Guardado localmente; registo não encontrado na nuvem.';
-                }
-              } else {
-                const errTxt = await res.text().catch(() => '');
-                st.className = 'text-center text-xs text-rose-400';
-                st.textContent = `Guardado local • Supabase ${res.status}: ${errTxt.slice(0, 70)}`;
-              }
-            } catch (e) {
-              st.className = 'text-center text-xs text-amber-400';
-              st.textContent = e?.name === 'AbortError'
-                ? 'Tempo esgotado (5s) — check-in guardado localmente.'
-                : 'Guardado localmente (sem resposta da nuvem).';
-            } finally {
-              clearTimeout(t);
+          const arr = typeof getPatientsArr === 'function' ? getPatientsArr() : [];
+          const idx = arr.findIndex(x => String(x.id) === cidRaw);
+          if (idx >= 0) {
+            arr[idx].adesao = adesao;
+            arr[idx].aguaLitros = agua;
+            arr[idx].agua_litros = agua;
+            arr[idx].diasSemCheckin = 0;
+            arr[idx].dias_sem_checkin = 0;
+            if (nota) {
+              arr[idx].nota = nota;
+              arr[idx].observacao = nota;
             }
           } else {
-            cloudOk = true;
-            st.className = 'text-center text-xs text-emerald-400 font-semibold';
-            st.textContent = 'Check-in guardado neste dispositivo!';
+            arr.push({
+              id: cidRaw,
+              nome: 'Paciente #' + cidRaw,
+              adesao,
+              aguaLitros: agua,
+              agua_litros: agua,
+              diasSemCheckin: 0,
+              dias_sem_checkin: 0,
+              nota,
+              observacao: nota
+            });
           }
+          if (typeof savePatientsArr === 'function') {
+            savePatientsArr(arr);
+          } else if (typeof _key !== 'undefined') {
+            localStorage.setItem(_key, JSON.stringify(arr));
+          }
+
+          st.className = 'text-center text-xs text-emerald-400 font-semibold';
+          st.textContent = 'Check-in salvo localmente com sucesso!';
+          btn.textContent = 'Salvar Novamente';
         } catch (err) {
           st.className = 'text-center text-xs text-rose-400';
-          st.textContent = 'Erro local: ' + (err?.message || 'falha ao processar');
+          st.textContent = 'Erro ao salvar local: ' + (err?.message || 'falha');
+          btn.textContent = 'Tentar Novamente';
         } finally {
           btn.disabled = false;
-          btn.textContent = cloudOk ? 'Enviar Novamente' : 'Tentar Novamente';
-          ensureBackBtn();
         }
       };
     }
@@ -1000,19 +947,6 @@
       }
     }, 6000);
   }, true);
-</script>
-<script>
-  (function () {
-    const _cloudKey = typeof CLOUD_KEY !== 'undefined' ? CLOUD_KEY : 'nutripulse_cloud_cfg_v1';
-    const envCfg = window.NUTRIPULSE_ENV;
-    if (envCfg && envCfg.url && envCfg.key) {
-      let cur = {};
-      try { cur = JSON.parse(localStorage.getItem(_cloudKey) || '{}'); } catch {}
-      if (!cur.url || !cur.key) {
-        localStorage.setItem(_cloudKey, JSON.stringify({ url: envCfg.url, key: envCfg.key }));
-      }
-    }
-  })();
 </script>
 </body>
 </html>
