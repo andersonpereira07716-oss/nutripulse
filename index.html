@@ -7,7 +7,15 @@
   <title>NutriPulse v2 — APS / Silva Apps</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
-    tailwind.config = {
+    function escapeHtml(v) {
+      return String(v ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+tailwind.config = {
       darkMode: 'class',
       theme: {
         extend: {
@@ -285,8 +293,8 @@
           <div class="glass rounded-2xl p-4 border-l-4 border-l-rose-500 space-y-3">
             <div class="flex justify-between items-start">
               <div>
-                <h3 class="font-bold text-white text-sm">${p.nome}</h3>
-                <p class="text-[11px] text-gray-400">${p.objetivo} • <span class="text-rose-400 font-semibold">${p.diasSemCheckin}d sem check-in</span></p>
+                <h3 class="font-bold text-white text-sm">${escapeHtml(p.nome)}</h3>
+                <p class="text-[11px] text-gray-400">${escapeHtml(p.objetivo)} • <span class="text-rose-400 font-semibold">${p.diasSemCheckin}d sem check-in</span></p>
               </div>
               <span class="px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-400 text-[11px] font-bold">${p.adesao}%</span>
             </div>
@@ -316,8 +324,8 @@
           <div onclick="openDetail(${p.id})" class="glass rounded-2xl p-4 space-y-2.5 cursor-pointer hover:border-emerald-500/40 transition">
             <div class="flex justify-between items-center">
               <div>
-                <h3 class="font-bold text-white text-sm">${p.nome}</h3>
-                <p class="text-[11px] text-gray-400">${p.objetivo} • Água: ${p.aguaLitros}L</p>
+                <h3 class="font-bold text-white text-sm">${escapeHtml(p.nome)}</h3>
+                <p class="text-[11px] text-gray-400">${escapeHtml(p.objetivo)} • Água: ${p.aguaLitros}L</p>
               </div>
               <span class="text-sm font-black ${txtColor}">${p.adesao}%</span>
             </div>
@@ -331,7 +339,7 @@
       const sel = document.getElementById('template-patient-select');
       if (!sel) return;
       const current = sel.value;
-      sel.innerHTML = patients.map(p => `<option value="${p.id}">${p.nome} (${p.adesao}%)</option>`).join('');
+      sel.innerHTML = patients.map(p => `<option value="${p.id}">${escapeHtml(p.nome)} (${p.adesao}%)</option>`).join('');
       if (current && patients.some(p => String(p.id) === String(current))) sel.value = current;
     }
 
@@ -343,7 +351,7 @@
         return `
         <div class="glass rounded-2xl p-4 space-y-2.5">
           <div class="flex justify-between items-center">
-            <h3 class="font-bold text-white text-sm">${t.titulo}</h3>
+            <h3 class="font-bold text-white text-sm">${escapeHtml(t.titulo)}</h3>
             <span class="text-[10px] px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-400 font-semibold">${t.tag}</span>
           </div>
           <p class="text-xs text-gray-300 leading-relaxed">${preview}</p>
@@ -406,8 +414,8 @@
       box.innerHTML = `
         <div class="flex justify-between items-center">
           <div>
-            <h3 class="font-bold text-base text-white">${p.nome}</h3>
-            <p class="text-xs text-gray-400">${p.objetivo}</p>
+            <h3 class="font-bold text-base text-white">${escapeHtml(p.nome)}</h3>
+            <p class="text-xs text-gray-400">${escapeHtml(p.objetivo)}</p>
           </div>
           <button onclick="closeDetail()" class="text-gray-400 hover:text-white text-xl">&times;</button>
         </div>
@@ -602,7 +610,7 @@
       ['view-triagem', 'view-pacientes', 'view-planos', 'view-cloud'].forEach(id => document.getElementById(id).classList.add('hidden'));
       document.getElementById('view-checkin-portal').classList.remove('hidden');
       document.getElementById('portal-nome').textContent = p.nome;
-      document.getElementById('portal-obj').textContent = `Objetivo: ${p.objetivo}`;
+      document.getElementById('portal-obj').textContent = `Objetivo: ${escapeHtml(p.objetivo)}`;
       document.getElementById('portal-adesao').value = p.adesao;
       document.getElementById('portal-lbl').textContent = `${p.adesao}%`;
       document.getElementById('portal-agua').value = p.aguaLitros;
@@ -809,7 +817,7 @@
           <div class="w-full max-w-sm bg-gray-900 border border-gray-800 rounded-2xl p-5 space-y-4">
             <div>
               <span class="text-[10px] font-bold uppercase tracking-widest text-emerald-400">NutriPulse • Check-in (Modo Local)</span>
-              <h1 class="text-lg font-extrabold text-white mt-0.5">${pat?.nome || 'Paciente #' + cidRaw}</h1>
+              <h1 class="text-lg font-extrabold text-white mt-0.5">${escapeHtml(pat?.nome || ('Paciente #' + cidRaw))}</h1>
             </div>
             <div class="space-y-3 text-xs">
               <label class="block text-gray-300">Adesão ao plano hoje (%)
@@ -819,7 +827,7 @@
                 <input id="ck-agua" type="text" inputmode="decimal" value="${initAgua}" class="mt-1 w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-2.5 text-white" />
               </label>
               <label class="block text-gray-300">Observação / como você está?
-                <textarea id="ck-nota" rows="2" placeholder="Ex: Segui o plano bem hoje!" class="mt-1 w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-2.5 text-white">${initNota}</textarea>
+                <textarea id="ck-nota" rows="2" placeholder="Ex: Segui o plano bem hoje!" class="mt-1 w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-2.5 text-white">${escapeHtml(initNota)}</textarea>
               </label>
             </div>
             <button id="ck-send" type="button" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-gray-950 font-bold text-sm transition">Enviar Check-in</button>
