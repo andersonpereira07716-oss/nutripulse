@@ -494,7 +494,7 @@ tailwind.config = {
     }
 
     function importJson(ev) {
-      const file = ev.target.files[0];
+      const file = ev.target.files[0]; if (file && file.size > 2 * 1024 * 1024) { showToast('JSON muito grande (máx. 2 MB).'); ev.target.value = ''; return; }
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
@@ -1047,6 +1047,32 @@ tailwind.config = {
       }
     }
   }, true);
+})();
+</script>
+
+
+<script>
+(function() {
+  if (window.__npMemGuard) return;
+  window.__npMemGuard = true;
+
+  const origSetItem = Storage.prototype.setItem;
+  Storage.prototype.setItem = function(k, v) {
+    try {
+      return origSetItem.call(this, k, v);
+    } catch (e) {
+      try {
+        if (typeof caches !== 'undefined') {
+          caches.keys().then((keys) => {
+            keys.filter((name) => !name.includes('nutripulse-v2-clean')).forEach((name) => caches.delete(name));
+          }).catch(() => {});
+        }
+      } catch (_) {}
+      if (typeof showToast === 'function') {
+        showToast('Memória local cheia: exporte um backup e reduza registros.');
+      }
+    }
+  };
 })();
 </script>
 

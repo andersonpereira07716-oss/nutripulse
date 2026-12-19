@@ -3,3 +3,4 @@
 .env
 env-config.js
 .surge/base.json
+.surge/

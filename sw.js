@@ -1,4 +1,4 @@
-const CACHE = 'nutripulse-v2-clean';
+const CACHE = 'nutripulse-mem-1797694313';
 const ASSETS = ['/', '/index.html', '/manifest.json', '/icon.svg'];
 
 self.addEventListener('install', (e) => {
@@ -36,7 +36,7 @@ self.addEventListener('fetch', (e) => {
       if (cached) return cached;
       return fetch(e.request)
         .then((res) => {
-          const copy = res.clone();
+          const len = Number(res.headers.get('content-length') || 0); if (!res.ok || (len && len > 2500000)) return res; const copy = res.clone();
           caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
           return res;
         })
