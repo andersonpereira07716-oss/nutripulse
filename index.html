@@ -32,6 +32,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icon.svg" />
+  <script src="./env-config.js"></script>
 </head>
 <body class="min-h-screen pb-28 font-sans antialiased">
 
@@ -999,6 +1000,19 @@
       }
     }, 6000);
   }, true);
+</script>
+<script>
+  (function () {
+    const _cloudKey = typeof CLOUD_KEY !== 'undefined' ? CLOUD_KEY : 'nutripulse_cloud_cfg_v1';
+    const envCfg = window.NUTRIPULSE_ENV;
+    if (envCfg && envCfg.url && envCfg.key) {
+      let cur = {};
+      try { cur = JSON.parse(localStorage.getItem(_cloudKey) || '{}'); } catch {}
+      if (!cur.url || !cur.key) {
+        localStorage.setItem(_cloudKey, JSON.stringify({ url: envCfg.url, key: envCfg.key }));
+      }
+    }
+  })();
 </script>
 </body>
 </html>
