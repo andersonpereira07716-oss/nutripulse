@@ -133,6 +133,7 @@
             <input type="file" accept=".json" onchange="importJson(event)" class="hidden" />
           </label>
         </div>
+        <button onclick="clearLocalPatients()" class="w-full py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 text-xs font-bold">Zerar Base Local</button>
       </div>
 
       <div class="glass rounded-2xl p-4 space-y-3">
@@ -213,12 +214,7 @@
     const STORAGE_KEY = 'nutripulse_patients_v2';
     const CLOUD_KEY = 'nutripulse_cloud_v1';
 
-    const DEFAULT_PATIENTS = [
-      { id: 1, nome: 'Camila Ferreira', whats: '5583998112233', objetivo: 'Emagrecimento', adesao: 42, diasSemCheckin: 4, aguaLitros: 1.2, nota: 'Relatou dificuldade no jantar durante a semana.' },
-      { id: 2, nome: 'Lucas Andrade', whats: '5583997223344', objetivo: 'Hipertrofia', adesao: 88, diasSemCheckin: 0, aguaLitros: 3.1, nota: 'Excelente constância no pré e pós-treino.' },
-      { id: 3, nome: 'Beatriz Souza', whats: '5583996334455', objetivo: 'Reeducação', adesao: 55, diasSemCheckin: 3, aguaLitros: 1.5, nota: 'Viajou no fim de semana, retomar segunda.' },
-      { id: 4, nome: 'Rafael Lima', whats: '5583995445566', objetivo: 'Saúde / Exames', adesao: 94, diasSemCheckin: 0, aguaLitros: 2.8, nota: 'Reduziu consumo de açúcar refinado.' }
-    ];
+    const DEFAULT_PATIENTS = [];
 
     const TEMPLATES = [
       { titulo: 'Retomada Acolhedora (Sem Culpa)', tag: 'Risco', texto: 'Oi {nome}! Tudo bem? Notei que faz alguns dias que não registramos seu check-in. Sem culpa — o importante é retomar hoje. Como está sua rotina de {objetivo}?' },
@@ -227,7 +223,9 @@
       { titulo: 'Substituição Rápida de Lanche', tag: 'Praticidade', texto: 'Oi {nome}! Se o dia estiver corrido: 1 iogurte natural + 1 fruta + 1 colher de aveia OU 2 ovos mexidos com 1 fatia de pão integral.' }
     ];
 
-    let patients = JSON.parse(localStorage.getItem(STORAGE_KEY)) || DEFAULT_PATIENTS;
+    const rawPatients = localStorage.getItem(STORAGE_KEY);
+    let patients = rawPatients !== null ? (JSON.parse(rawPatients) || []) : DEFAULT_PATIENTS;
+    if (rawPatients === null) save();
     let portalPatientId = null;
 
     function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(patients)); }
@@ -455,6 +453,13 @@
     function deletePatient(id) {
       patients = patients.filter(x => x.id !== id);
       save(); renderAll(); closeDetail(); showToast('Paciente removido.');
+    }
+
+    function clearLocalPatients() {
+      patients = [];
+      save();
+      renderAll();
+      showToast('Base local zerada!');
     }
 
     function exportJson() {
