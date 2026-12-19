@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#090d16" />
+  <title>NutriPulse v2 — APS / Silva Apps</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            bg: '#090d16',
+            card: '#111827',
+            emerald: { 400: '#34d399', 500: '#10b981' },
+            cyan: { 400: '#22d3ee', 500: '#06b6d4' }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { background-color: #090d16; color: #f3f4f6; -webkit-tap-highlight-color: transparent; }
+    .glass { background: rgba(17, 24, 39, 0.88); backdrop-filter: blur(12px); border: 1px solid rgba(52, 211, 153, 0.16); }
+    .tab-active { color: #34d399; border-bottom: 2px solid #34d399; }
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-thumb { background: #1f2937; border-radius: 4px; }
+  </style>
+</head>
+<body class="min-h-screen pb-28 font-sans antialiased">
+
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-emerald-500 text-gray-950 font-semibold text-sm shadow-lg shadow-emerald-500/30 opacity-0 pointer-events-none transition-all duration-300 translate-y-[-10px]"></div>
+
+  <header class="sticky top-0 z-30 glass px-4 py-3 flex items-center justify-between border-b border-gray-800/80">
+    <div class="flex items-center gap-2.5">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 to-cyan-500 flex items-center justify-center font-black text-gray-950 text-lg shadow-lg shadow-emerald-500/20">N</div>
+      <div>
+        <h1 class="font-bold text-base leading-tight tracking-tight">Nutri<span class="text-emerald-400">Pulse</span> <span class="text-[10px] px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-400 ml-1">v2</span></h1>
+        <p id="sync-badge" class="text-[11px] text-gray-400">LocalStorage • APS</p>
+      </div>
+    </div>
+    <button onclick="openNewPatientModal()" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-gray-950 font-bold text-xs transition active:scale-95">
+      + Paciente
+    </button>
+  </header>
+
+  <nav class="flex border-b border-gray-800/80 bg-gray-900/50 px-1 sticky top-[61px] z-20 backdrop-blur-md">
+    <button onclick="switchTab('triagem')" id="tab-triagem" class="flex-1 py-3 text-xs font-semibold text-gray-400 tab-active transition">Triagem</button>
+    <button onclick="switchTab('pacientes')" id="tab-pacientes" class="flex-1 py-3 text-xs font-semibold text-gray-400 transition">Pacientes</button>
+    <button onclick="switchTab('planos')" id="tab-planos" class="flex-1 py-3 text-xs font-semibold text-gray-400 transition">Planos</button>
+    <button onclick="switchTab('cloud')" id="tab-cloud" class="flex-1 py-3 text-xs font-semibold text-gray-400 transition">Backup/Cloud</button>
+  </nav>
+
+  <main class="max-w-lg mx-auto p-4 space-y-4">
+
+    <!-- Modo Paciente Check-in (quando acessado via ?checkin=ID) -->
+    <section id="view-checkin-portal" class="hidden glass rounded-2xl p-5 space-y-4 border-emerald-500/40">
+      <div class="flex items-center justify-between">
+        <div>
+          <span class="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 font-bold">Portal do Paciente</span>
+          <h2 id="portal-nome" class="text-lg font-bold text-white mt-1"></h2>
+          <p id="portal-obj" class="text-xs text-gray-400"></p>
+        </div>
+        <button onclick="exitPortal()" class="text-xs px-2.5 py-1 rounded-lg bg-gray-800 text-gray-300">Modo Nutri</button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="text-xs text-gray-400 flex justify-between"><span>Como foi sua adesão hoje?</span><span id="portal-lbl" class="text-emerald-400 font-bold">80%</span></label>
+          <input id="portal-adesao" type="range" min="0" max="100" value="80" oninput="document.getElementById('portal-lbl').textContent=this.value+'%'" class="w-full accent-emerald-400 mt-1" />
+        </div>
+        <div>
+          <label class="text-xs text-gray-400">Água consumida (Litros)</label>
+          <input id="portal-agua" type="number" step="0.1" value="2.0" class="w-full mt-1 bg-gray-950 border border-gray-800 rounded-xl px-3 py-2 text-sm text-white" />
+        </div>
+        <div>
+          <label class="text-xs text-gray-400">Dúvida ou observação para o nutricionista</label>
+          <textarea id="portal-nota" rows="3" placeholder="Ex: Tive fome à noite, mas mantive a proteína." class="w-full mt-1 bg-gray-950 border border-gray-800 rounded-xl px-3 py-2 text-sm text-white"></textarea>
+        </div>
+        <button onclick="submitPortalCheckin()" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-gray-950 font-bold text-sm">Enviar Check-in</button>
+      </div>
+    </section>
+
+    <!-- ABA 1: TRIAGEM -->
+    <section id="view-triagem" class="space-y-4">
+      <div class="grid grid-cols-3 gap-2.5">
+        <div class="glass rounded-2xl p-3 text-center">
+          <div id="kpi-total" class="text-xl font-black text-white">0</div>
+          <div class="text-[10px] text-gray-400 uppercase tracking-wider mt-0.5">Ativos</div>
+        </div>
+        <div class="glass rounded-2xl p-3 text-center border-rose-500/20">
+          <div id="kpi-risco" class="text-xl font-black text-rose-400">0</div>
+          <div class="text-[10px] text-gray-400 uppercase tracking-wider mt-0.5">Em Risco</div>
+        </div>
+        <div class="glass rounded-2xl p-3 text-center border-emerald-500/20">
+          <div id="kpi-media" class="text-xl font-black text-emerald-400">0%</div>
+          <div class="text-[10px] text-gray-400 uppercase tracking-wider mt-0.5">Adesão</div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold text-gray-200">Precisam de Atenção Hoje</h2>
+        <span class="text-[11px] text-rose-400 font-medium">Risco de abandono</span>
+      </div>
+      <div id="list-risco" class="space-y-3"></div>
+    </section>
+
+    <!-- ABA 2: PACIENTES -->
+    <section id="view-pacientes" class="hidden space-y-3">
+      <input id="search-input" oninput="renderPacientes()" type="text" placeholder="Buscar paciente ou objetivo..." class="w-full bg-gray-900 border border-gray-800 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-emerald-500/60" />
+      <div id="list-pacientes" class="space-y-3"></div>
+    </section>
+
+    <!-- ABA 3: PLANOS RÁPIDOS -->
+    <section id="view-planos" class="hidden space-y-3">
+      <div class="glass rounded-2xl p-3.5 space-y-2">
+        <label class="text-xs text-gray-400 font-semibold">Paciente alvo para envio direto no WhatsApp:</label>
+        <select id="template-patient-select" onchange="renderPlanos()" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-emerald-500"></select>
+      </div>
+      <div id="list-planos" class="space-y-3"></div>
+    </section>
+
+    <!-- ABA 4: BACKUP / CLOUD -->
+    <section id="view-cloud" class="hidden space-y-4">
+      <div class="glass rounded-2xl p-4 space-y-3">
+        <h3 class="font-bold text-sm text-white">Backup & Restauração (JSON)</h3>
+        <p class="text-xs text-gray-400">Proteja sua base local antes de limpar o navegador ou migrar de aparelho.</p>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button onclick="exportJson()" class="py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 text-xs font-bold">Exportar JSON</button>
+          <label class="py-2.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-400 text-xs font-bold text-center cursor-pointer">
+            Importar JSON
+            <input type="file" accept=".json" onchange="importJson(event)" class="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <div class="glass rounded-2xl p-4 space-y-3">
+        <h3 class="font-bold text-sm text-white">Camada de Nuvem (Supabase REST)</h3>
+        <p class="text-xs text-gray-400">Tabela esperada: <code class="text-emerald-400">patients</code> (JSONB/colunas compatíveis).</p>
+        <input id="sb-url" type="url" placeholder="https://xxxx.supabase.co" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-2 text-xs text-white" />
+        <input id="sb-key" type="password" placeholder="Supabase anon public key" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-2 text-xs text-white" />
+        <div class="grid grid-cols-2 gap-2.5">
+          <button onclick="saveCloudConfig()" class="py-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-white text-xs font-bold">Salvar Config</button>
+          <button onclick="testCloudConnection()" class="py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-gray-950 text-xs font-bold">Testar Conexão</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Rodapé APS / Silva Apps -->
+  <footer class="max-w-lg mx-auto px-4 mt-8">
+    <div class="glass rounded-2xl p-4 text-center space-y-1.5 border-gray-800">
+      <p class="text-xs font-bold text-white">APS Tech Solutions • Silva Apps</p>
+      <p class="text-[11px] text-gray-400">WhatsApp: <a href="https://wa.me/5583998765554" target="_blank" class="text-emerald-400">(83) 99876-5554</a> • IG: <span class="text-cyan-400">@anderson_ps1</span></p>
+      <p class="text-[11px] text-gray-400">Pix planos/licenças: <span class="text-emerald-400 font-mono">pereiraanderson0568@gmail.com</span></p>
+    </div>
+  </footer>
+
+  <!-- Modal Novo Paciente -->
+  <div id="modal-new" class="fixed inset-0 z-40 bg-black/75 backdrop-blur-sm hidden items-end sm:items-center justify-center p-4">
+    <div class="w-full max-w-md glass rounded-2xl p-5 space-y-4 border border-gray-700/80">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-base text-white">Novo Paciente</h3>
+        <button onclick="closeNewPatientModal()" class="text-gray-400 hover:text-white text-xl">&times;</button>
+      </div>
+      <form onsubmit="addPatient(event)" class="space-y-3">
+        <div>
+          <label class="text-xs text-gray-400">Nome completo</label>
+          <input id="p-nome" required type="text" placeholder="Ex: Maria Clara" class="w-full mt-1 bg-gray-950 border border-gray-800 rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-emerald-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="text-xs text-gray-400">WhatsApp (com DDD)</label>
+            <input id="p-whats" required type="tel" placeholder="83999999999" class="w-full mt-1 bg-gray-950 border border-gray-800 rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-emerald-500" />
+          </div>
+          <div>
+            <label class="text-xs text-gray-400">Objetivo</label>
+            <select id="p-objetivo" class="w-full mt-1 bg-gray-950 border border-gray-800 rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-emerald-500">
+              <option>Emagrecimento</option>
+              <option>Hipertrofia</option>
+              <option>Reeducação</option>
+              <option>Saúde / Exames</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="text-xs text-gray-400">Adesão inicial (%)</label>
+            <input id="p-adesao" type="number" min="0" max="100" value="80" class="w-full mt-1 bg-gray-950 border border-gray-800 rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-emerald-500" />
+          </div>
+          <div>
+            <label class="text-xs text-gray-400">Dias sem check-in</label>
+            <input id="p-dias" type="number" min="0" max="60" value="0" class="w-full mt-1 bg-gray-950 border border-gray-800 rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-emerald-500" />
+          </div>
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-gray-950 font-bold text-sm transition">Salvar Paciente</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Detalhe -->
+  <div id="modal-detail" class="fixed inset-0 z-40 bg-black/75 backdrop-blur-sm hidden items-end sm:items-center justify-center p-4">
+    <div id="detail-content" class="w-full max-w-md glass rounded-2xl p-5 space-y-4 border border-gray-700/80"></div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'nutripulse_patients_v2';
+    const CLOUD_KEY = 'nutripulse_cloud_v1';
+
+    const DEFAULT_PATIENTS = [
+      { id: 1, nome: 'Camila Ferreira', whats: '5583998112233', objetivo: 'Emagrecimento', adesao: 42, diasSemCheckin: 4, aguaLitros: 1.2, nota: 'Relatou dificuldade no jantar durante a semana.' },
+      { id: 2, nome: 'Lucas Andrade', whats: '5583997223344', objetivo: 'Hipertrofia', adesao: 88, diasSemCheckin: 0, aguaLitros: 3.1, nota: 'Excelente constância no pré e pós-treino.' },
+      { id: 3, nome: 'Beatriz Souza', whats: '5583996334455', objetivo: 'Reeducação', adesao: 55, diasSemCheckin: 3, aguaLitros: 1.5, nota: 'Viajou no fim de semana, retomar segunda.' },
+      { id: 4, nome: 'Rafael Lima', whats: '5583995445566', objetivo: 'Saúde / Exames', adesao: 94, diasSemCheckin: 0, aguaLitros: 2.8, nota: 'Reduziu consumo de açúcar refinado.' }
+    ];
+
+    const TEMPLATES = [
+      { titulo: 'Retomada Acolhedora (Sem Culpa)', tag: 'Risco', texto: 'Oi {nome}! Tudo bem? Notei que faz alguns dias que não registramos seu check-in. Sem culpa — o importante é retomar hoje. Como está sua rotina de {objetivo}?' },
+      { titulo: 'Lembrete de Hidratação', tag: 'Hábito', texto: 'Oi {nome}! Passando pra lembrar da sua meta de água hoje (alvo: 2.5L). Já garantiu os primeiros 500ml?' },
+      { titulo: 'Reforço Positivo', tag: 'Retenção', texto: 'Parabéns, {nome}! Sua adesão em {adesao}% está excelente. Qualquer dúvida nas substituições, me chama aqui!' },
+      { titulo: 'Substituição Rápida de Lanche', tag: 'Praticidade', texto: 'Oi {nome}! Se o dia estiver corrido: 1 iogurte natural + 1 fruta + 1 colher de aveia OU 2 ovos mexidos com 1 fatia de pão integral.' }
+    ];
+
+    let patients = JSON.parse(localStorage.getItem(STORAGE_KEY)) || DEFAULT_PATIENTS;
+    let portalPatientId = null;
+
+    function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(patients)); }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0', 'translate-y-[-10px]');
+      el.classList.add('opacity-100', 'translate-y-0');
+      setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-[-10px]');
+        el.classList.remove('opacity-100', 'translate-y-0');
+      }, 2500);
+    }
+
+    function switchTab(tab) {
+      document.getElementById('view-checkin-portal').classList.add('hidden');
+      ['triagem', 'pacientes', 'planos', 'cloud'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+        document.getElementById(`tab-${t}`).classList.toggle('tab-active', t === tab);
+      });
+    }
+
+    function formatPhone(phone) {
+      const clean = String(phone || '').replace(/\D/g, '');
+      return clean.startsWith('55') ? clean : `55${clean}`;
+    }
+
+    function formatWhatsUrl(phone, customText) {
+      return `https://wa.me/${formatPhone(phone)}?text=${encodeURIComponent(customText)}`;
+    }
+
+    function buildTemplateText(tpl, p) {
+      return tpl
+        .replaceAll('{nome}', p.nome.split(' ')[0])
+        .replaceAll('{objetivo}', p.objetivo.toLowerCase())
+        .replaceAll('{adesao}', `${p.adesao}%`);
+    }
+
+    function renderAll() {
+      const total = patients.length;
+      const emRisco = patients.filter(p => p.diasSemCheckin >= 3 || p.adesao < 60);
+      const media = total ? Math.round(patients.reduce((acc, p) => acc + p.adesao, 0) / total) : 0;
+
+      document.getElementById('kpi-total').textContent = total;
+      document.getElementById('kpi-risco').textContent = emRisco.length;
+      document.getElementById('kpi-media').textContent = `${media}%`;
+
+      const riskBox = document.getElementById('list-risco');
+      riskBox.innerHTML = emRisco.length ? emRisco.map(p => {
+        const msg = `Oi ${p.nome.split(' ')[0]}! Tudo bem? Passando pra saber como está sua rotina com o plano alimentar hoje.`;
+        return `
+          <div class="glass rounded-2xl p-4 border-l-4 border-l-rose-500 space-y-3">
+            <div class="flex justify-between items-start">
+              <div>
+                <h3 class="font-bold text-white text-sm">${p.nome}</h3>
+                <p class="text-[11px] text-gray-400">${p.objetivo} • <span class="text-rose-400 font-semibold">${p.diasSemCheckin}d sem check-in</span></p>
+              </div>
+              <span class="px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-400 text-[11px] font-bold">${p.adesao}%</span>
+            </div>
+            <div class="w-full h-1.5 bg-gray-800 rounded-full overflow-hidden"><div class="h-full bg-rose-500 rounded-full" style="width:${p.adesao}%"></div></div>
+            <div class="flex gap-2">
+              <a href="${formatWhatsUrl(p.whats, msg)}" target="_blank" class="flex-1 text-center py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 text-xs font-bold">Chamar no WhatsApp</a>
+              <button onclick="openDetail(${p.id})" class="px-3 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-200 text-xs font-semibold">Check-in</button>
+            </div>
+          </div>
+        `;
+      }).join('') : `<div class="glass rounded-2xl p-5 text-center text-sm text-emerald-400">Nenhum paciente em risco hoje!</div>`;
+
+      renderPacientes();
+      renderTemplateSelect();
+      renderPlanos();
+      loadCloudInputs();
+    }
+
+    function renderPacientes() {
+      const q = (document.getElementById('search-input')?.value || '').toLowerCase();
+      const filtered = patients.filter(p => p.nome.toLowerCase().includes(q) || p.objetivo.toLowerCase().includes(q));
+      const box = document.getElementById('list-pacientes');
+      box.innerHTML = filtered.map(p => {
+        const barColor = p.adesao >= 75 ? 'bg-emerald-400' : p.adesao >= 55 ? 'bg-amber-400' : 'bg-rose-500';
+        const txtColor = p.adesao >= 75 ? 'text-emerald-400' : p.adesao >= 55 ? 'text-amber-400' : 'text-rose-400';
+        return `
+          <div onclick="openDetail(${p.id})" class="glass rounded-2xl p-4 space-y-2.5 cursor-pointer hover:border-emerald-500/40 transition">
+            <div class="flex justify-between items-center">
+              <div>
+                <h3 class="font-bold text-white text-sm">${p.nome}</h3>
+                <p class="text-[11px] text-gray-400">${p.objetivo} • Água: ${p.aguaLitros}L</p>
+              </div>
+              <span class="text-sm font-black ${txtColor}">${p.adesao}%</span>
+            </div>
+            <div class="w-full h-1.5 bg-gray-800 rounded-full overflow-hidden"><div class="h-full ${barColor} rounded-full" style="width:${p.adesao}%"></div></div>
+          </div>
+        `;
+      }).join('') || `<p class="text-center text-xs text-gray-500 py-6">Nenhum paciente encontrado.</p>`;
+    }
+
+    function renderTemplateSelect() {
+      const sel = document.getElementById('template-patient-select');
+      if (!sel) return;
+      const current = sel.value;
+      sel.innerHTML = patients.map(p => `<option value="${p.id}">${p.nome} (${p.adesao}%)</option>`).join('');
+      if (current && patients.some(p => String(p.id) === String(current))) sel.value = current;
+    }
+
+    function renderPlanos() {
+      const box = document.getElementById('list-planos');
+      const selected = getSelectedPatient();
+      box.innerHTML = TEMPLATES.map((t, i) => {
+        const preview = selected ? buildTemplateText(t.texto, selected) : t.texto;
+        return `
+        <div class="glass rounded-2xl p-4 space-y-2.5">
+          <div class="flex justify-between items-center">
+            <h3 class="font-bold text-white text-sm">${t.titulo}</h3>
+            <span class="text-[10px] px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-400 font-semibold">${t.tag}</span>
+          </div>
+          <p class="text-xs text-gray-300 leading-relaxed">${preview}</p>
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button onclick="copyTemplate(${i})" class="py-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-200 text-xs font-bold">Copiar</button>
+            <button onclick="sendTemplateToSelected(${i})" class="py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-gray-950 text-xs font-bold">Enviar WhatsApp</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function getSelectedPatient() {
+      const id = Number(document.getElementById('template-patient-select')?.value);
+      return patients.find(p => p.id === id) || patients[0];
+    }
+
+    function copyTemplate(i) {
+      const p = getSelectedPatient();
+      const text = p ? buildTemplateText(TEMPLATES[i].texto, p) : TEMPLATES[i].texto;
+      navigator.clipboard.writeText(text).then(() => showToast('Mensagem personalizada copiada!'));
+    }
+
+    function sendTemplateToSelected(i) {
+      const p = getSelectedPatient();
+      if (!p) return showToast('Cadastre um paciente primeiro.');
+      const text = buildTemplateText(TEMPLATES[i].texto, p);
+      window.open(formatWhatsUrl(p.whats, text), '_blank');
+    }
+
+    function openNewPatientModal() {
+      document.getElementById('modal-new').classList.remove('hidden');
+      document.getElementById('modal-new').classList.add('flex');
+    }
+
+    function closeNewPatientModal() {
+      document.getElementById('modal-new').classList.add('hidden');
+      document.getElementById('modal-new').classList.remove('flex');
+    }
+
+    function addPatient(e) {
+      e.preventDefault();
+      patients.unshift({
+        id: Date.now(),
+        nome: document.getElementById('p-nome').value.trim(),
+        whats: document.getElementById('p-whats').value.trim(),
+        objetivo: document.getElementById('p-objetivo').value,
+        adesao: Math.min(100, Math.max(0, Number(document.getElementById('p-adesao').value) || 0)),
+        diasSemCheckin: Math.max(0, Number(document.getElementById('p-dias').value) || 0),
+        aguaLitros: 2.0,
+        nota: ''
+      });
+      save(); renderAll(); e.target.reset(); closeNewPatientModal(); showToast('Paciente adicionado!');
+    }
+
+    function openDetail(id) {
+      const p = patients.find(x => x.id === id);
+      if (!p) return;
+      const link = `${location.origin}${location.pathname}?checkin=${p.id}`;
+      const box = document.getElementById('detail-content');
+      box.innerHTML = `
+        <div class="flex justify-between items-center">
+          <div>
+            <h3 class="font-bold text-base text-white">${p.nome}</h3>
+            <p class="text-xs text-gray-400">${p.objetivo}</p>
+          </div>
+          <button onclick="closeDetail()" class="text-gray-400 hover:text-white text-xl">&times;</button>
+        </div>
+        <div class="space-y-3">
+          <div>
+            <label class="text-xs text-gray-400 flex justify-between"><span>Adesão atual</span><span id="lbl-adesao" class="text-emerald-400 font-bold">${p.adesao}%</span></label>
+            <input id="d-adesao" type="range" min="0" max="100" value="${p.adesao}" oninput="document.getElementById('lbl-adesao').textContent=this.value+'%'" class="w-full accent-emerald-400 mt-1" />
+          </div>
+          <div>
+            <label class="text-xs text-gray-400">Água diária (Litros)</label>
+            <input id="d-agua" type="number" step="0.1" value="${p.aguaLitros}" class="w-full mt-1 bg-gray-950 border border-gray-800 rounded-xl px-3 py-2 text-sm text-white" />
+          </div>
+          <div>
+            <label class="text-xs text-gray-400">Anotações</label>
+            <textarea id="d-nota" rows="2" class="w-full mt-1 bg-gray-950 border border-gray-800 rounded-xl px-3 py-2 text-sm text-white">${p.nota || ''}</textarea>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="saveCheckin(${p.id})" class="py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-gray-950 font-bold text-xs">Salvar Check-in</button>
+          <button onclick="copyPortalLink('${link}')" class="py-2.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-400 font-bold text-xs">Copiar Link Paciente</button>
+        </div>
+        <button onclick="deletePatient(${p.id})" class="w-full py-1.5 text-[11px] text-rose-400/80 hover:text-rose-400">Remover paciente</button>
+      `;
+      document.getElementById('modal-detail').classList.remove('hidden');
+      document.getElementById('modal-detail').classList.add('flex');
+    }
+
+    function copyPortalLink(link) {
+      navigator.clipboard.writeText(link).then(() => showToast('Link de check-in copiado!'));
+    }
+
+    function closeDetail() {
+      document.getElementById('modal-detail').classList.add('hidden');
+      document.getElementById('modal-detail').classList.remove('flex');
+    }
+
+    function saveCheckin(id) {
+      const p = patients.find(x => x.id === id);
+      if (!p) return;
+      p.adesao = Number(document.getElementById('d-adesao').value);
+      p.aguaLitros = Number(document.getElementById('d-agua').value) || 0;
+      p.nota = document.getElementById('d-nota').value.trim();
+      p.diasSemCheckin = 0;
+      save(); renderAll(); closeDetail(); showToast('Check-in atualizado!');
+    }
+
+    function deletePatient(id) {
+      patients = patients.filter(x => x.id !== id);
+      save(); renderAll(); closeDetail(); showToast('Paciente removido.');
+    }
+
+    function exportJson() {
+      const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), patients }, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `nutripulse-backup-${new Date().toISOString().slice(0,10)}.json`;
+      a.click();
+      showToast('Backup JSON exportado!');
+    }
+
+    function importJson(ev) {
+      const file = ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          const list = Array.isArray(data) ? data : data.patients;
+          if (!Array.isArray(list)) throw new Error('Formato inválido');
+          patients = list;
+          save(); renderAll();
+          showToast(`Importados ${list.length} pacientes!`);
+        } catch {
+          showToast('JSON inválido.');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function loadCloudInputs() {
+      const cfg = JSON.parse(localStorage.getItem(CLOUD_KEY) || '{}');
+      document.getElementById('sb-url').value = cfg.url || '';
+      document.getElementById('sb-key').value = cfg.key || '';
+      document.getElementById('sync-badge').textContent = cfg.url ? 'Supabase Configurado • APS' : 'LocalStorage • APS';
+    }
+
+    function saveCloudConfig() {
+      const url = document.getElementById('sb-url').value.trim().replace(/\/+$/, '');
+      const key = document.getElementById('sb-key').value.trim();
+      localStorage.setItem(CLOUD_KEY, JSON.stringify({ url, key }));
+      loadCloudInputs();
+      showToast('Configuração Supabase salva!');
+    }
+
+    async function testCloudConnection() {
+      const cfg = JSON.parse(localStorage.getItem(CLOUD_KEY) || '{}');
+      if (!cfg.url || !cfg.key) return showToast('Preencha URL e Key primeiro.');
+      try {
+        const res = await fetch(`${cfg.url}/rest/v1/patients?select=id&limit=1`, {
+          headers: { apikey: cfg.key, Authorization: `Bearer ${cfg.key}` }
+        });
+        showToast(res.ok ? 'Conexão Supabase OK!' : `HTTP ${res.status} na tabela patients`);
+      } catch {
+        showToast('Falha ao conectar no Supabase.');
+      }
+    }
+
+    function checkPortalQuery() {
+      const params = new URLSearchParams(location.search);
+      const cid = Number(params.get('checkin'));
+      if (!cid) return;
+      const p = patients.find(x => x.id === cid);
+      if (!p) return;
+      portalPatientId = p.id;
+      ['view-triagem', 'view-pacientes', 'view-planos', 'view-cloud'].forEach(id => document.getElementById(id).classList.add('hidden'));
+      document.getElementById('view-checkin-portal').classList.remove('hidden');
+      document.getElementById('portal-nome').textContent = p.nome;
+      document.getElementById('portal-obj').textContent = `Objetivo: ${p.objetivo}`;
+      document.getElementById('portal-adesao').value = p.adesao;
+      document.getElementById('portal-lbl').textContent = `${p.adesao}%`;
+      document.getElementById('portal-agua').value = p.aguaLitros;
+    }
+
+    function submitPortalCheckin() {
+      const p = patients.find(x => x.id === portalPatientId);
+      if (!p) return;
+      p.adesao = Number(document.getElementById('portal-adesao').value);
+      p.aguaLitros = Number(document.getElementById('portal-agua').value) || p.aguaLitros;
+      const obs = document.getElementById('portal-nota').value.trim();
+      if (obs) p.nota = `[Paciente] ${obs}`;
+      p.diasSemCheckin = 0;
+      save();
+      showToast('Check-in enviado ao nutricionista!');
+      exitPortal();
+    }
+
+    function exitPortal() {
+      history.replaceState({}, '', location.pathname);
+      portalPatientId = null;
+      renderAll();
+      switchTab('triagem');
+    }
+
+    renderAll();
+    checkPortalQuery();
+  </script>
+</body>
+</html>
