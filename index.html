@@ -144,6 +144,10 @@
           <button onclick="saveCloudConfig()" class="py-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-white text-xs font-bold">Salvar Config</button>
           <button onclick="testCloudConnection()" class="py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-gray-950 text-xs font-bold">Testar Conexão</button>
         </div>
+        <div class="grid grid-cols-2 gap-2.5 pt-1">
+          <button onclick="pullFromCloud()" class="py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 text-xs font-bold">Pull (Baixar Nuvem)</button>
+          <button onclick="pushToCloud()" class="py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-gray-950 text-xs font-bold">Push (Enviar / Sync)</button>
+        </div>
       </div>
     </section>
 
@@ -496,6 +500,33 @@
       showToast('Configuração Supabase salva!');
     }
 
+    function toCloudRow(p) {
+      return {
+        id: Number(p.id),
+        nome: p.nome,
+        whats: String(p.whats || ''),
+        objetivo: p.objetivo,
+        adesao: Number(p.adesao) || 0,
+        dias_sem_checkin: Number(p.diasSemCheckin) || 0,
+        agua_litros: Number(p.aguaLitros) || 0,
+        nota: p.nota || '',
+        updated_at: new Date().toISOString()
+      };
+    }
+
+    function fromCloudRow(r) {
+      return {
+        id: Number(r.id),
+        nome: r.nome,
+        whats: r.whats || '',
+        objetivo: r.objetivo || 'Reeducação',
+        adesao: Number(r.adesao) || 0,
+        diasSemCheckin: Number(r.dias_sem_checkin ?? r.diasSemCheckin ?? 0),
+        aguaLitros: Number(r.agua_litros ?? r.aguaLitros ?? 0),
+        nota: r.nota || ''
+      };
+    }
+
     async function testCloudConnection() {
       const cfg = JSON.parse(localStorage.getItem(CLOUD_KEY) || '{}');
       if (!cfg.url || !cfg.key) return showToast('Preencha URL e Key primeiro.');
@@ -506,6 +537,49 @@
         showToast(res.ok ? 'Conexão Supabase OK!' : `HTTP ${res.status} na tabela patients`);
       } catch {
         showToast('Falha ao conectar no Supabase.');
+      }
+    }
+
+    async function pullFromCloud() {
+      const cfg = JSON.parse(localStorage.getItem(CLOUD_KEY) || '{}');
+      if (!cfg.url || !cfg.key) return showToast('Preencha URL e Key primeiro.');
+      try {
+        const res = await fetch(`${cfg.url}/rest/v1/patients?select=*&order=updated_at.desc`, {
+          headers: { apikey: cfg.key, Authorization: `Bearer ${cfg.key}` }
+        });
+        if (!res.ok) return showToast(`Erro no Pull: HTTP ${res.status}`);
+        const rows = await res.json();
+        if (!Array.isArray(rows)) return showToast('Resposta inesperada do Supabase.');
+        patients = rows.map(fromCloudRow);
+        save();
+        renderAll();
+        showToast(`Pull concluído: ${patients.length} pacientes.`);
+      } catch {
+        showToast('Falha no Pull com Supabase.');
+      }
+    }
+
+    async function pushToCloud() {
+      const cfg = JSON.parse(localStorage.getItem(CLOUD_KEY) || '{}');
+      if (!cfg.url || !cfg.key) return showToast('Preencha URL e Key primeiro.');
+      if (!patients.length) return showToast('Nenhum paciente para enviar.');
+      try {
+        const payload = patients.map(toCloudRow);
+        const res = await fetch(`${cfg.url}/rest/v1/patients?on_conflict=id`, {
+          method: 'POST',
+          headers: {
+            apikey: cfg.key,
+            Authorization: `Bearer ${cfg.key}`,
+            'Content-Type': 'application/json',
+            Prefer: 'resolution=merge-duplicates,return=minimal'
+          },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) return showToast(`Erro no Push: HTTP ${res.status}`);
+        document.getElementById('sync-badge').textContent = 'Supabase Sincronizado • APS';
+        showToast(`Push concluído: ${payload.length} registros.`);
+      } catch {
+        showToast('Falha no Push com Supabase.');
       }
     }
 
