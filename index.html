@@ -794,81 +794,130 @@
     // Se o paciente abrir via ?checkin=ID, ler #cfg= e exibir tela rápida de check-in na nuvem
     async function handleCloudCheckinView() {
       const params = new URLSearchParams(location.search);
-      const cid = params.get('checkin');
-      if (!cid) return;
-      let cfg = JSON.parse(localStorage.getItem(_cloudKey) || '{}');
-      if (location.hash.startsWith('#cfg=')) {
+      const cidRaw = params.get('checkin');
+      if (!cidRaw) return;
+      const cidNum = Number(cidRaw);
+      const isNum = Number.isFinite(cidNum) && String(cidNum) === cidRaw.trim();
+      const filterId = isNum ? cidNum : `"${cidRaw.replace(/"/g, '')}"`;
+
+      let cfg = {};
+      try { cfg = JSON.parse(localStorage.getItem(_cloudKey) || '{}'); } catch {}
+      if (location.hash && location.hash.includes('cfg=')) {
         try {
-          cfg = JSON.parse(atob(decodeURIComponent(location.hash.slice(5))));
+          const rawCfg = location.hash.split('cfg=')[1].split('&')[0];
+          const parsed = JSON.parse(atob(decodeURIComponent(rawCfg)));
+          if (parsed && parsed.url && parsed.key) cfg = parsed;
         } catch {}
       }
-      let pat = getPatientsArr().find(x => Number(x.id) === Number(cid));
+
+      let pat = getPatientsArr().find(x => String(x.id) === String(cidRaw));
       if (!pat && cfg.url && cfg.key) {
         try {
-          const r = await fetch(`${cfg.url}/rest/v1/patients?id=eq.${Number(cid)}&select=*`, {
+          const cleanUrl = String(cfg.url).replace(/\/+$/, '');
+          const r = await fetch(`${cleanUrl}/rest/v1/patients?id=eq.${encodeURIComponent(filterId)}&select=*`, {
             headers: { apikey: cfg.key, Authorization: `Bearer ${cfg.key}` }
           });
-          const rows = await r.json();
-          if (Array.isArray(rows) && rows[0]) pat = rows[0];
+          if (r.ok) {
+            const rows = await r.json();
+            if (Array.isArray(rows) && rows[0]) pat = rows[0];
+          }
         } catch {}
       }
+
+      const initAdesao = pat?.adesao ?? 44;
+      const initAgua = String(pat?.agua_litros ?? pat?.aguaLitros ?? '1.2').replace('.', ',');
+      const initNota = pat?.nota ?? pat?.observacao ?? '';
+
       document.body.innerHTML = `
         <div class="min-h-screen bg-gray-950 text-gray-100 flex items-center justify-center p-4">
           <div class="w-full max-w-sm bg-gray-900 border border-gray-800 rounded-2xl p-5 space-y-4">
             <div>
               <span class="text-[10px] font-bold uppercase tracking-widest text-emerald-400">NutriPulse • Check-in</span>
-              <h1 class="text-lg font-extrabold text-white mt-0.5">${pat ? pat.nome : 'Paciente #' + cid}</h1>
+              <h1 class="text-lg font-extrabold text-white mt-0.5">${pat?.nome || 'Paciente #' + cidRaw}</h1>
             </div>
             <div class="space-y-3 text-xs">
-              <label class="block">Adesão ao plano hoje (%)
-                <input id="ck-adesao" type="number" min="0" max="100" value="${pat?.adesao ?? 80}" class="mt-1 w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-2.5 text-white" />
+              <label class="block text-gray-300">Adesão ao plano hoje (%)
+                <input id="ck-adesao" type="number" min="0" max="100" value="${initAdesao}" class="mt-1 w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-2.5 text-white" />
               </label>
-              <label class="block">Água ingerida (litros)
-                <input id="ck-agua" type="number" step="0.1" value="${pat?.agua_litros ?? pat?.aguaLitros ?? 2.0}" class="mt-1 w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-2.5 text-white" />
+              <label class="block text-gray-300">Água ingerida (litros)
+                <input id="ck-agua" type="text" inputmode="decimal" value="${initAgua}" class="mt-1 w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-2.5 text-white" />
               </label>
-              <label class="block">Observação / como você está?
-                <textarea id="ck-nota" rows="2" placeholder="Ex: Segui o plano bem hoje!" class="mt-1 w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-2.5 text-white"></textarea>
+              <label class="block text-gray-300">Observação / como você está?
+                <textarea id="ck-nota" rows="2" placeholder="Ex: Segui o plano bem hoje!" class="mt-1 w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-2.5 text-white">${initNota}</textarea>
               </label>
             </div>
-            <button id="ck-send" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-gray-950 font-bold text-sm">Enviar Check-in</button>
-            <p id="ck-status" class="text-center text-xs text-gray-400"></p>
+            <button id="ck-send" type="button" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-gray-950 font-bold text-sm transition">Enviar Check-in</button>
+            <p id="ck-status" class="text-center text-xs text-gray-400 min-h-[18px]"></p>
           </div>
         </div>`;
-      document.getElementById('ck-send').onclick = async () => {
-        const adesao = Number(document.getElementById('ck-adesao').value) || 0;
-        const agua = Number(document.getElementById('ck-agua').value) || 0;
+
+      const btn = document.getElementById('ck-send');
+      const st = document.getElementById('ck-status');
+
+      btn.onclick = async () => {
+        btn.disabled = true;
+        btn.textContent = 'Enviando...';
+        const adesao = Math.max(0, Math.min(100, Number(String(document.getElementById('ck-adesao').value).replace(',', '.')) || 0));
+        const agua = Math.max(0, Number(String(document.getElementById('ck-agua').value).replace(',', '.')) || 0);
         const nota = document.getElementById('ck-nota').value.trim();
-        const st = document.getElementById('ck-status');
+
+        const arr = getPatientsArr();
+        const loc = arr.find(x => String(x.id) === String(cidRaw));
+        if (loc) {
+          loc.adesao = adesao;
+          loc.aguaLitros = agua;
+          loc.diasSemCheckin = 0;
+          if (nota) loc.nota = nota;
+          savePatientsArr(arr);
+        }
+
         if (cfg.url && cfg.key) {
           try {
-            const res = await fetch(`${cfg.url}/rest/v1/patients?id=eq.${Number(cid)}`, {
+            const cleanUrl = String(cfg.url).replace(/\/+$/, '');
+            const payload = {
+              adesao,
+              agua_litros: agua,
+              dias_sem_checkin: 0,
+              updated_at: new Date().toISOString()
+            };
+            if (nota) payload.nota = nota;
+
+            const res = await fetch(`${cleanUrl}/rest/v1/patients?id=eq.${encodeURIComponent(filterId)}`, {
               method: 'PATCH',
               headers: {
                 apikey: cfg.key,
                 Authorization: `Bearer ${cfg.key}`,
                 'Content-Type': 'application/json',
-                Prefer: 'return=minimal'
+                Prefer: 'return=representation'
               },
-              body: JSON.stringify({
-                adesao,
-                agua_litros: agua,
-                dias_sem_checkin: 0,
-                nota: nota || undefined,
-                updated_at: new Date().toISOString()
-              })
+              body: JSON.stringify(payload)
             });
-            st.textContent = res.ok ? '✅ Check-in enviado ao nutricionista!' : `Erro HTTP ${res.status}`;
-            return;
-          } catch {}
+
+            if (res.ok) {
+              const updated = await res.json().catch(() => []);
+              if (Array.isArray(updated) && updated.length > 0) {
+                st.className = 'text-center text-xs text-emerald-400 font-semibold';
+                st.textContent = '✅ Check-in enviado ao nutricionista!';
+              } else {
+                st.className = 'text-center text-xs text-amber-400';
+                st.textContent = '⚠️ Salvo local, mas ID não encontrado na nuvem (verifique RLS/tabela).';
+              }
+            } else {
+              const errTxt = await res.text().catch(() => '');
+              st.className = 'text-center text-xs text-rose-400';
+              st.textContent = `Salvo local • Nuvem HTTP ${res.status}: ${errTxt.slice(0, 90)}`;
+            }
+          } catch (e) {
+            st.className = 'text-center text-xs text-amber-400';
+            st.textContent = '✅ Salvo local (sem conexão com a nuvem no momento).';
+          }
+        } else {
+          st.className = 'text-center text-xs text-emerald-400 font-semibold';
+          st.textContent = '✅ Check-in salvo neste dispositivo!';
         }
-        const arr = getPatientsArr();
-        const loc = arr.find(x => Number(x.id) === Number(cid));
-        if (loc) {
-          loc.adesao = adesao; loc.aguaLitros = agua; loc.diasSemCheckin = 0;
-          if (nota) loc.nota = nota;
-          savePatientsArr(arr);
-        }
-        st.textContent = '✅ Check-in salvo localmente!';
+
+        btn.disabled = false;
+        btn.textContent = 'Enviar Check-in';
       };
     }
 
