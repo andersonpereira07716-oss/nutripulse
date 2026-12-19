@@ -1,4 +1,4 @@
-const CACHE = 'nutripulse-local-v3';
+const CACHE = 'nutripulse-btns-1797689403';
 const ASSETS = ['/', '/index.html', '/manifest.json', '/icon.svg'];
 
 self.addEventListener('install', (e) => {

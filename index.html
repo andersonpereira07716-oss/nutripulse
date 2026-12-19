@@ -7,6 +7,11 @@
   <title>NutriPulse v2 — APS / Silva Apps</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
+    
+    window.safeToast = function(msg) {
+      try { if (typeof showToast === 'function') return showToast(msg); } catch {}
+      console.log('[NutriPulse]', msg);
+    };
     function escapeHtml(v) {
       return String(v ?? '')
         .replace(/&/g, '&amp;')
@@ -170,7 +175,7 @@ tailwind.config = {
   <footer class="max-w-lg mx-auto px-4 mt-8">
     <div class="glass rounded-2xl p-4 text-center space-y-1.5 border-gray-800">
       <p class="text-xs font-bold text-white">APS Tech Solutions • Silva Apps</p>
-      <p class="text-[11px] text-gray-400">WhatsApp: <a href="https://wa.me/5583998765554" target="_blank" class="text-emerald-400">(83) 99876-5554</a> • IG: <span class="text-cyan-400">@anderson_ps1</span></p>
+      <p class="text-[11px] text-gray-400">WhatsApp: <a href="https://wa.me/5583998765554" target="_blank" rel="noopener noreferrer" class="text-emerald-400">(83) 99876-5554</a> • IG: <span class="text-cyan-400">@anderson_ps1</span></p>
       <p class="text-[11px] text-gray-400">Pix planos/licenças: <span class="text-emerald-400 font-mono">pereiraanderson0568@gmail.com</span></p>
     </div>
   </footer>
@@ -182,7 +187,7 @@ tailwind.config = {
         <h3 class="font-bold text-base text-white">Novo Paciente</h3>
         <button onclick="closeNewPatientModal()" class="text-gray-400 hover:text-white text-xl">&times;</button>
       </div>
-      <form onsubmit="addPatient(event)" class="space-y-3">
+      <form onsubmit="event.preventDefault(); addPatient(event)" class="space-y-3">
         <div>
           <label class="text-xs text-gray-400">Nome completo</label>
           <input id="p-nome" required type="text" placeholder="Ex: Maria Clara" class="w-full mt-1 bg-gray-950 border border-gray-800 rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-emerald-500" />
@@ -300,7 +305,7 @@ tailwind.config = {
             </div>
             <div class="w-full h-1.5 bg-gray-800 rounded-full overflow-hidden"><div class="h-full bg-rose-500 rounded-full" style="width:${p.adesao}%"></div></div>
             <div class="flex gap-2">
-              <a href="${formatWhatsUrl(p.whats, msg)}" target="_blank" class="flex-1 text-center py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 text-xs font-bold">Chamar no WhatsApp</a>
+              <a href="${formatWhatsUrl(p.whats, msg)}" target="_blank" rel="noopener noreferrer" class="flex-1 text-center py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 text-xs font-bold">Chamar no WhatsApp</a>
               <button onclick="openDetail(${Number(p.id) || 0})" class="px-3 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-200 text-xs font-semibold">Check-in</button>
             </div>
           </div>
@@ -407,7 +412,7 @@ tailwind.config = {
     }
 
     function openDetail(id) {
-      const p = patients.find(x => x.id === id);
+      const p = patients.find(x => String(x.id) === String(id));
       if (!p) return;
       const link = `${location.origin}${location.pathname}?checkin=${p.id}`;
       const box = document.getElementById('detail-content');
