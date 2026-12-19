@@ -1051,26 +1051,24 @@ tailwind.config = {
 </script>
 
 
+
 <script>
 (function() {
-  if (window.__npMemGuard) return;
-  window.__npMemGuard = true;
-
-  const origSetItem = Storage.prototype.setItem;
+  if (window.__npLeanGuard) return;
+  window.__npLeanGuard = true;
+  let lastToast = 0;
+  window.__npSafeToast = function(msg) {
+    const now = Date.now();
+    if (now - lastToast < 4000) return;
+    lastToast = now;
+    if (typeof showToast === 'function') showToast(msg);
+  };
+  const origSet = Storage.prototype.setItem;
   Storage.prototype.setItem = function(k, v) {
     try {
-      return origSetItem.call(this, k, v);
-    } catch (e) {
-      try {
-        if (typeof caches !== 'undefined') {
-          caches.keys().then((keys) => {
-            keys.filter((name) => !name.includes('nutripulse-v2-clean')).forEach((name) => caches.delete(name));
-          }).catch(() => {});
-        }
-      } catch (_) {}
-      if (typeof showToast === 'function') {
-        showToast('Memória local cheia: exporte um backup e reduza registros.');
-      }
+      return origSet.call(this, k, v);
+    } catch (_) {
+      window.__npSafeToast('Armazenamento local no limite.');
     }
   };
 })();

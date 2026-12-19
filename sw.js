@@ -1,10 +1,8 @@
-const CACHE = 'nutripulse-mem-1797694313';
-const ASSETS = ['/', '/index.html', '/manifest.json', '/icon.svg'];
+const CACHE = 'nutripulse-stable-1797694454';
+const CORE = ['/', '/index.html', '/manifest.json', '/icon.svg'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(
-    caches.open(CACHE).then((c) => c.addAll(ASSETS)).catch(() => {})
-  );
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).catch(() => {}));
   self.skipWaiting();
 });
 
@@ -18,29 +16,19 @@ self.addEventListener('activate', (e) => {
 });
 
 self.addEventListener('fetch', (e) => {
-  if (e.request.method !== 'GET') return;
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
 
-  if (e.request.mode === 'navigate') {
+  if (req.mode === 'navigate') {
     e.respondWith(
-      fetch(e.request).catch(async () =>
-        (await caches.match('/index.html')) ||
-        (await caches.match('/')) ||
-        Response.error()
-      )
+      fetch(req).catch(() => caches.match('/index.html') || caches.match('/'))
     );
     return;
   }
 
   e.respondWith(
-    caches.match(e.request).then((cached) => {
-      if (cached) return cached;
-      return fetch(e.request)
-        .then((res) => {
-          const len = Number(res.headers.get('content-length') || 0); if (!res.ok || (len && len > 2500000)) return res; const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
-          return res;
-        })
-        .catch(() => caches.match('/index.html'));
-    })
+    caches.match(req).then((cached) => cached || fetch(req))
   );
 });
