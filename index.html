@@ -794,10 +794,11 @@
     // Se o paciente abrir via ?checkin=ID, ler #cfg= e exibir tela rápida de check-in na nuvem
     async function handleCloudCheckinView() {
       const params = new URLSearchParams(location.search);
-      const cidRaw = params.get('checkin');
+      const cidRaw = (params.get('checkin') || '').trim();
       if (!cidRaw) return;
+
       const cidNum = Number(cidRaw);
-      const isNum = Number.isFinite(cidNum) && String(cidNum) === cidRaw.trim();
+      const isNum = Number.isFinite(cidNum) && String(cidNum) === cidRaw;
       const filterId = isNum ? cidNum : `"${cidRaw.replace(/"/g, '')}"`;
 
       let cfg = {};
@@ -810,22 +811,11 @@
         } catch {}
       }
 
-      let pat = getPatientsArr().find(x => String(x.id) === String(cidRaw));
-      if (!pat && cfg.url && cfg.key) {
-        try {
-          const cleanUrl = String(cfg.url).replace(/\/+$/, '');
-          const r = await fetch(`${cleanUrl}/rest/v1/patients?id=eq.${encodeURIComponent(filterId)}&select=*`, {
-            headers: { apikey: cfg.key, Authorization: `Bearer ${cfg.key}` }
-          });
-          if (r.ok) {
-            const rows = await r.json();
-            if (Array.isArray(rows) && rows[0]) pat = rows[0];
-          }
-        } catch {}
-      }
+      let pat = null;
+      try { pat = getPatientsArr().find(x => String(x.id) === cidRaw) || null; } catch {}
 
       const initAdesao = pat?.adesao ?? 44;
-      const initAgua = String(pat?.agua_litros ?? pat?.aguaLitros ?? '1.2').replace('.', ',');
+      const initAgua = String(pat?.agua_litros ?? pat?.aguaLitros ?? '1,2').replace('.', ',');
       const initNota = pat?.nota ?? pat?.observacao ?? '';
 
       document.body.innerHTML = `
@@ -854,84 +844,7 @@
       const btn = document.getElementById('ck-send');
       const st = document.getElementById('ck-status');
 
-      btn.onclick = async () => {
-        btn.disabled = true;
-        btn.textContent = 'Enviando...';
-        st.className = 'text-center text-xs text-gray-400 min-h-[18px]';
-        st.textContent = 'A guardar check-in...';
-
-        const adesao = Math.max(0, Math.min(100, Number(String(document.getElementById('ck-adesao').value).replace(',', '.')) || 0));
-        const agua = Math.max(0, Number(String(document.getElementById('ck-agua').value).replace(',', '.')) || 0);
-        const nota = document.getElementById('ck-nota').value.trim();
-
-        const arr = getPatientsArr();
-        const loc = arr.find(x => String(x.id) === String(cidRaw));
-        if (loc) {
-          loc.adesao = adesao;
-          loc.aguaLitros = agua;
-          loc.diasSemCheckin = 0;
-          if (nota) loc.nota = nota;
-          savePatientsArr(arr);
-        }
-
-        let cloudDone = false;
-        if (cfg.url && cfg.key) {
-          const controller = new AbortController();
-          const timer = setTimeout(() => controller.abort(), 8000);
-          try {
-            const cleanUrl = String(cfg.url).replace(/\/+$/, '');
-            const payload = {
-              adesao,
-              agua_litros: agua,
-              dias_sem_checkin: 0,
-              updated_at: new Date().toISOString()
-            };
-            if (nota) payload.nota = nota;
-
-            const res = await fetch(`${cleanUrl}/rest/v1/patients?id=eq.${encodeURIComponent(filterId)}`, {
-              method: 'PATCH',
-              signal: controller.signal,
-              headers: {
-                apikey: cfg.key,
-                Authorization: `Bearer ${cfg.key}`,
-                'Content-Type': 'application/json',
-                Prefer: 'return=representation'
-              },
-              body: JSON.stringify(payload)
-            });
-
-            if (res.ok) {
-              const updated = await res.json().catch(() => []);
-              if (Array.isArray(updated) && updated.length > 0) {
-                st.className = 'text-center text-xs text-emerald-400 font-semibold';
-                st.textContent = 'Check-in enviado ao nutricionista!';
-                cloudDone = true;
-              } else {
-                st.className = 'text-center text-xs text-amber-400';
-                st.textContent = 'Guardado localmente; ID não encontrado na nuvem (verifique RLS).';
-              }
-            } else {
-              const errTxt = await res.text().catch(() => '');
-              st.className = 'text-center text-xs text-rose-400';
-              st.textContent = `Guardado localmente • Nuvem HTTP ${res.status}: ${errTxt.slice(0, 90)}`;
-            }
-          } catch (e) {
-            st.className = 'text-center text-xs text-amber-400';
-            st.textContent = e?.name === 'AbortError'
-              ? 'Tempo esgotado na nuvem (8s) — check-in guardado localmente.'
-              : 'Guardado localmente (sem ligação à nuvem neste momento).';
-          } finally {
-            clearTimeout(timer);
-          }
-        } else {
-          st.className = 'text-center text-xs text-emerald-400 font-semibold';
-          st.textContent = 'Check-in guardado neste dispositivo!';
-          cloudDone = true;
-        }
-
-        btn.disabled = false;
-        btn.textContent = cloudDone ? 'Enviar Novamente' : 'Tentar Novamente';
-
+      const ensureBackBtn = () => {
         if (!document.getElementById('ck-back')) {
           const back = document.createElement('button');
           back.id = 'ck-back';
@@ -940,6 +853,87 @@
           back.className = 'w-full py-2.5 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-200 font-semibold text-xs transition';
           back.onclick = () => { location.href = location.origin + location.pathname; };
           btn.insertAdjacentElement('afterend', back);
+        }
+      };
+
+      btn.onclick = async () => {
+        btn.disabled = true;
+        btn.textContent = 'Enviando...';
+        st.className = 'text-center text-xs text-gray-400 min-h-[18px]';
+        st.textContent = 'A guardar check-in...';
+
+        let cloudOk = false;
+        try {
+          const adesao = Math.max(0, Math.min(100, Number(String(document.getElementById('ck-adesao').value).replace(',', '.')) || 0));
+          const agua = Math.max(0, Number(String(document.getElementById('ck-agua').value).replace(',', '.')) || 0);
+          const nota = document.getElementById('ck-nota').value.trim();
+
+          try {
+            const arr = getPatientsArr();
+            const loc = arr.find(x => String(x.id) === cidRaw);
+            if (loc) {
+              loc.adesao = adesao;
+              loc.aguaLitros = agua;
+              loc.diasSemCheckin = 0;
+              if (nota) loc.nota = nota;
+              localStorage.setItem(_key, JSON.stringify(arr));
+            }
+          } catch {}
+
+          if (cfg && cfg.url && cfg.key) {
+            const cleanUrl = String(cfg.url).replace(/\/+$/, '');
+            const payload = { adesao, agua_litros: agua, dias_sem_checkin: 0, updated_at: new Date().toISOString() };
+            if (nota) payload.nota = nota;
+
+            const ctrl = new AbortController();
+            const t = setTimeout(() => ctrl.abort(), 5000);
+            try {
+              const res = await fetch(`${cleanUrl}/rest/v1/patients?id=eq.${encodeURIComponent(filterId)}`, {
+                method: 'PATCH',
+                signal: ctrl.signal,
+                headers: {
+                  apikey: cfg.key,
+                  Authorization: `Bearer ${cfg.key}`,
+                  'Content-Type': 'application/json',
+                  Prefer: 'return=representation'
+                },
+                body: JSON.stringify(payload)
+              });
+              if (res.ok) {
+                const rows = await res.json().catch(() => []);
+                if (Array.isArray(rows) && rows.length > 0) {
+                  cloudOk = true;
+                  st.className = 'text-center text-xs text-emerald-400 font-semibold';
+                  st.textContent = 'Check-in enviado ao nutricionista!';
+                } else {
+                  st.className = 'text-center text-xs text-amber-400';
+                  st.textContent = 'Guardado localmente; registo não encontrado na nuvem.';
+                }
+              } else {
+                const errTxt = await res.text().catch(() => '');
+                st.className = 'text-center text-xs text-rose-400';
+                st.textContent = `Guardado local • Supabase ${res.status}: ${errTxt.slice(0, 70)}`;
+              }
+            } catch (e) {
+              st.className = 'text-center text-xs text-amber-400';
+              st.textContent = e?.name === 'AbortError'
+                ? 'Tempo esgotado (5s) — check-in guardado localmente.'
+                : 'Guardado localmente (sem resposta da nuvem).';
+            } finally {
+              clearTimeout(t);
+            }
+          } else {
+            cloudOk = true;
+            st.className = 'text-center text-xs text-emerald-400 font-semibold';
+            st.textContent = 'Check-in guardado neste dispositivo!';
+          }
+        } catch (err) {
+          st.className = 'text-center text-xs text-rose-400';
+          st.textContent = 'Erro local: ' + (err?.message || 'falha ao processar');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = cloudOk ? 'Enviar Novamente' : 'Tentar Novamente';
+          ensureBackBtn();
         }
       };
     }
