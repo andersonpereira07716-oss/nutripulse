@@ -979,5 +979,26 @@
   })();
 </script>
 
+<script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())).catch(() => {});
+  }
+</script>
+<script>
+  document.addEventListener('click', function (ev) {
+    const btn = ev.target && ev.target.closest ? ev.target.closest('#ck-send') : null;
+    if (!btn) return;
+    setTimeout(() => {
+      if (btn.disabled && btn.textContent === 'Enviando...') {
+        btn.disabled = false;
+        btn.textContent = 'Tentar Novamente';
+        const st = document.getElementById('ck-status');
+        if (st && st.textContent === 'A guardar check-in...') {
+          st.textContent = 'Guardado localmente (sem resposta da nuvem).';
+        }
+      }
+    }, 6000);
+  }, true);
+</script>
 </body>
 </html>
