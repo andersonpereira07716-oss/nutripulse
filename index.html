@@ -1091,3 +1091,59 @@ tailwind.config = {
 
 </body>
 </html>
+
+<!-- === PLANOS NUTRIPULSE v2 (5 DIAS GRÁTIS) === -->
+<style>
+  .np-plans{max-width:720px;margin:24px auto;padding:18px;border-radius:16px;background:#0b1220;border:1px solid #1e293b;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif}
+  .np-plans-head{text-align:center;margin-bottom:16px}
+  .np-plans-head h2{margin:0 0 6px;font-size:1.25rem;color:#f8fafc}
+  .np-plans-head p{margin:0;font-size:.9rem;color:#94a3b8}
+  .np-trial-pill{display:inline-block;margin-bottom:8px;padding:4px 12px;border-radius:999px;font-size:.78rem;font-weight:700;color:#042f2e;background:#2dd4bf}
+  .np-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+  .np-card{position:relative;padding:16px;border-radius:14px;background:#111827;border:1px solid #263244;display:flex;flex-direction:column;gap:8px;transition:border-color .2s ease}
+  .np-card.selected,.np-card.featured{border-color:#14b8a6;box-shadow:0 0 0 1px rgba(20,184,166,.35)}
+  .np-badge{position:absolute;top:-10px;right:12px;padding:3px 10px;border-radius:999px;font-size:.72rem;font-weight:700;background:#10b981;color:#052e16}
+  .np-card h3{margin:0;font-size:1.05rem;color:#f8fafc}
+  .np-price{font-size:1.7rem;font-weight:800;color:#5eead4;line-height:1.1}
+  .np-price span{font-size:.85rem;font-weight:500;color:#94a3b8}
+  .np-sub{margin:0;font-size:.84rem;color:#cbd5e1;min-height:36px}
+  .np-btn{margin-top:6px;width:100%;padding:11px 14px;border:0;border-radius:10px;font-weight:700;font-size:.9rem;cursor:pointer;background:#14b8a6;color:#042f2e}
+  .np-btn-outline{background:transparent;color:#5eead4;border:1px solid #14b8a6}
+  .np-pix-box{margin-top:14px;padding:12px;border-radius:12px;background:#0f172a;border:1px dashed #334155;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;font-size:.84rem}
+  .np-toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(20px);background:#0f172a;color:#f8fafc;border:1px solid #14b8a6;padding:10px 16px;border-radius:10px;font-size:.85rem;opacity:0;pointer-events:none;transition:opacity .25s ease,transform .25s ease;z-index:9999}
+  .np-toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+<section class="np-plans" id="np-planos">
+  <div class="np-plans-head">
+    <span class="np-trial-pill">5 DIAS GRÁTIS</span>
+    <h2>Escolha seu plano NutriPulse v2</h2>
+    <p>Teste por 5 dias grátis antes de escolher a cobrança.</p>
+  </div>
+  <div class="np-grid">
+    <article class="np-card" data-plan-card="monthly">
+      <h3>Plano Mensal</h3>
+      <div class="np-price">R$ 50<span>/mês</span></div>
+      <p class="np-sub">Cobrança mensal após os 5 dias grátis. Cancele quando quiser.</p>
+      <button class="np-btn np-btn-outline" type="button" onclick="npSelectPlan('monthly')">Começar 5 dias grátis (Mensal)</button>
+    </article>
+    <article class="np-card featured" data-plan-card="annual">
+      <span class="np-badge">2 meses grátis</span>
+      <h3>Plano Anual</h3>
+      <div class="np-price">R$ 500<span>/ano</span></div>
+      <p class="np-sub">Após os 5 dias grátis. Pague 10 meses e ganhe <strong>2 meses grátis</strong> (economia de R$ 100 vs. R$ 600).</p>
+      <button class="np-btn" type="button" onclick="npSelectPlan('annual')">Começar 5 dias grátis (Anual)</button>
+    </article>
+  </div>
+  <div class="np-pix-box">
+    <div><strong>Pix para ativação após o teste:</strong><br><code id="np-pix-key">pereiraanderson0568@gmail.com</code></div>
+    <button class="np-btn np-btn-outline" style="width:auto;margin:0;padding:8px 12px;" type="button" onclick="npCopyPix()">Copiar Pix</button>
+  </div>
+</section>
+<div id="np-toast" class="np-toast" role="status" aria-live="polite"></div>
+<script>
+  const NP_PLANS={trial_days:5,whatsapp:"5583998765554",pix:"pereiraanderson0568@gmail.com",items:{monthly:{label:"Mensal",price:"R$ 50/mês após 5 dias grátis"},annual:{label:"Anual",price:"R$ 500/ano após 5 dias grátis (2 meses grátis)"}}};
+  function npToast(m){const e=document.getElementById("np-toast");if(!e)return;e.textContent=m;e.classList.add("show");clearTimeout(window.__npToastTimer);window.__npToastTimer=setTimeout(()=>e.classList.remove("show"),2600)}
+  function npSelectPlan(id){const p=NP_PLANS.items[id];if(!p)return;document.querySelectorAll("[data-plan-card]").forEach(c=>c.classList.toggle("selected",c.getAttribute("data-plan-card")===id));try{localStorage.setItem("nutripulse_selected_plan",JSON.stringify({id,selected_at:new Date().toISOString(),trial_days:NP_PLANS.trial_days}))}catch(_){}const msg=encodeURIComponent(`Olá! Quero testar o NutriPulse v2 por 5 dias grátis no plano ${p.label} (${p.price}).`);npToast(`Plano ${p.label} selecionado. Abrindo WhatsApp...`);window.open(`https://wa.me/${NP_PLANS.whatsapp}?text=${msg}`,"_blank","noopener")}
+  async function npCopyPix(){try{await navigator.clipboard.writeText(NP_PLANS.pix);npToast("Chave Pix copiada!")}catch(_){npToast("Copie manualmente: "+NP_PLANS.pix)}}
+</script>
+<!-- === FIM PLANOS NUTRIPULSE v2 === -->
